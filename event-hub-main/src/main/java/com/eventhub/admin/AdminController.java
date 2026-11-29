@@ -5,7 +5,6 @@ import com.eventhub.user.UserRole;
 import com.eventhub.user.UserService;
 import com.eventhub.user.dto.UserDto;
 import com.eventhub.user.exception.RoleChangeNotAllowedException;
-import com.eventhub.user.exception.UserNotFoundException;
 
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
@@ -50,7 +49,7 @@ public class AdminController
             redirectAttributes.addFlashAttribute("successMessage",
                     "Role of " + user.getUsername() + " is now " + user.getRole() + ". They will need to log in again.");
         }
-        catch(RoleChangeNotAllowedException | UserNotFoundException ex)
+        catch(RoleChangeNotAllowedException ex)
         {
             redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
         }
