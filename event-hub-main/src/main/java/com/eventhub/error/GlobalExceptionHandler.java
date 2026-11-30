@@ -1,6 +1,7 @@
 package com.eventhub.error;
 
 import com.eventhub.booking.exception.BookingNotFoundException;
+import com.eventhub.event.exception.EventAccessDeniedException;
 import com.eventhub.event.exception.EventNotFoundException;
 import com.eventhub.user.exception.UserNotFoundException;
 import com.eventhub.venue.exception.VenueNotFoundException;
@@ -30,6 +31,12 @@ public class GlobalExceptionHandler
     public ModelAndView handleNotFound(RuntimeException ex)
     {
         return buildErrorView(HttpStatus.NOT_FOUND, ex.getMessage());
+    }
+
+    @ExceptionHandler(EventAccessDeniedException.class)
+    public ModelAndView handleForbidden(EventAccessDeniedException ex)
+    {
+        return buildErrorView(HttpStatus.FORBIDDEN, ex.getMessage());
     }
 
     @ExceptionHandler({

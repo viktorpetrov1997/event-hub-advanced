@@ -140,6 +140,20 @@ public class EventService
                 .orElseThrow(() -> new EventNotFoundException("Event not found"));
     }
 
+    public Event getOwnedEvent(UUID id, UUID organizerId, String organizerUsername)
+    {
+        Event event = getEventById(id);
+
+        if(!event.getOrganizer().getId().equals(organizerId))
+        {
+            log.warn("Access to event '{}' ({}) denied: user '{}' ({}) is not its organizer",
+                    event.getTitle(), id, organizerUsername, organizerId);
+            throw new EventAccessDeniedException("You can only manage your own events.");
+        }
+
+        return event;
+    }
+
     public void updateEvent(UUID id, EventFormRequest request)
     {
         Event event = getEventById(id);

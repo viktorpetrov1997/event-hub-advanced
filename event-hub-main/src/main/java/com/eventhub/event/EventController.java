@@ -152,17 +152,7 @@ public class EventController
                                          @AuthenticationPrincipal AuthenticatedUser authenticatedUser,
                                          RedirectAttributes redirectAttributes)
     {
-        Event event = eventService.getEventById(id);
-
-        UUID currentUserId = authenticatedUser.getId();
-
-        boolean isOwner = event.getOrganizer() != null
-                && event.getOrganizer().getId().equals(currentUserId);
-
-        if(!isOwner)
-        {
-            return new ModelAndView("redirect:/events");
-        }
+        Event event = eventService.getOwnedEvent(id, authenticatedUser.getId(), authenticatedUser.getDisplayName());
 
         if(!event.getStartTime().isAfter(LocalDateTime.now()))
         {
@@ -198,14 +188,7 @@ public class EventController
                                     @RequestParam(defaultValue = "details") String redirectTo,
                                     RedirectAttributes redirectAttributes)
     {
-        UUID currentUserId = authenticatedUser.getId();
-
-        Event event = eventService.getEventById(id);
-
-        if(!event.getOrganizer().getId().equals(currentUserId))
-        {
-            return new ModelAndView("redirect:/events");
-        }
+        Event event = eventService.getOwnedEvent(id, authenticatedUser.getId(), authenticatedUser.getDisplayName());
 
         if(!event.getStartTime().isAfter(LocalDateTime.now()))
         {
@@ -267,14 +250,7 @@ public class EventController
                                               RedirectAttributes redirectAttributes,
                                               @RequestParam(defaultValue = "details") String redirectTo)
     {
-        UUID currentUserId = authenticatedUser.getId();
-
-        Event event = eventService.getEventById(id);
-
-        if(!event.getOrganizer().getId().equals(currentUserId))
-        {
-            return new ModelAndView("redirect:/events");
-        }
+        eventService.getOwnedEvent(id, authenticatedUser.getId(), authenticatedUser.getDisplayName());
 
         try
         {
@@ -305,14 +281,7 @@ public class EventController
                                     @RequestParam(defaultValue = "events") String redirectTo,
                                     RedirectAttributes redirectAttributes)
     {
-        UUID currentUserId = authenticatedUser.getId();
-
-        Event event = eventService.getEventById(id);
-
-        if(!event.getOrganizer().getId().equals(currentUserId))
-        {
-            return new ModelAndView("redirect:/events");
-        }
+        eventService.getOwnedEvent(id, authenticatedUser.getId(), authenticatedUser.getDisplayName());
 
         try
         {
