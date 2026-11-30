@@ -10,6 +10,8 @@ import com.eventhub.venue.Venue;
 import com.eventhub.venue.VenueRepository;
 import com.eventhub.venue.exception.VenueNotFoundException;
 
+import lombok.extern.slf4j.Slf4j;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,6 +22,7 @@ import java.util.List;
 import java.util.UUID;
 import java.util.stream.Stream;
 
+@Slf4j
 @Service
 public class EventService
 {
@@ -97,7 +100,9 @@ public class EventService
                 .organizer(organizer)
                 .build();
 
-        eventRepository.save(event);
+        Event savedEvent = eventRepository.save(event);
+
+        log.info("Event '{}' ({}) created by organizer '{}' ({})", savedEvent.getTitle(), savedEvent.getId(), organizer.getUsername(), organizerId);
     }
 
     public Event getEventById(UUID id)
@@ -112,6 +117,7 @@ public class EventService
 
         if(!event.getStartTime().isAfter(LocalDateTime.now()))
         {
+            log.warn("Edit of event '{}' ({}) rejected: the event has already started", event.getTitle(), id);
             throw new EventAlreadyStartedException("This event has already started and can no longer be edited.");
         }
 
@@ -124,6 +130,7 @@ public class EventService
 
         if(request.getCapacity() < bookedSeats)
         {
+            log.warn("Edit of event '{}' ({}) rejected: capacity {} is below {} booked seats", event.getTitle(), id, request.getCapacity(), bookedSeats);
             throw new EventCapacityBelowBookedSeatsException(
                     "Capacity cannot be lower than the " + bookedSeats + " seats already booked.");
         }
@@ -138,12 +145,15 @@ public class EventService
         event.setVenue(venue);
 
         eventRepository.save(event);
+
+        log.info("Event '{}' ({}) updated", event.getTitle(), id);
     }
 
     private void validateVenueConstraints(EventFormRequest request, Venue venue, UUID excludeEventId)
     {
         if(request.getCapacity() > venue.getCapacity())
         {
+            log.warn("Event rejected: capacity {} exceeds the capacity {} of venue '{}' ({})", request.getCapacity(), venue.getCapacity(), venue.getName(), venue.getId());
             throw new EventCapacityExceedsVenueException(
                     "Capacity cannot exceed the venue capacity (" + venue.getCapacity() + " seats).");
         }
@@ -155,6 +165,7 @@ public class EventService
         {
             Event conflict = overlapping.get(0);
 
+            log.warn("Event rejected: venue '{}' ({}) is already booked by event '{}' ({})", venue.getName(), venue.getId(), conflict.getTitle(), conflict.getId());
             throw new VenueAlreadyBookedException(
                     "This venue is already taken by " + conflict.getTitle() + " from "
                             + conflict.getStartTime().format(DATE_TIME_FORMAT) + " to "
@@ -168,12 +179,15 @@ public class EventService
 
         if(!event.getEndTime().isAfter(LocalDateTime.now()))
         {
+            log.warn("Visibility change of event '{}' ({}) rejected: the event has already ended", event.getTitle(), id);
             throw new EventAlreadyEndedException("You cannot change the visibility of an event that has already ended.");
         }
 
         event.setPublished(!event.isPublished());
 
         eventRepository.save(event);
+
+        log.info("Event '{}' ({}) is now {}", event.getTitle(), id, event.isPublished() ? "published" : "hidden");
     }
 
     @Transactional
@@ -183,12 +197,15 @@ public class EventService
 
         if(bookingService.hasActiveBookings(id))
         {
+            log.warn("Deletion of event '{}' ({}) rejected: it has active bookings", event.getTitle(), id);
             throw new EventHasActiveBookingsException("An event with active bookings cannot be deleted.");
         }
 
         bookingService.deleteAllBookingsForEvent(id);
 
         eventRepository.delete(event);
+
+        log.info("Event '{}' ({}) deleted", event.getTitle(), id);
     }
 
     public List<Event> getOrganizerEvents(UUID organizerId)

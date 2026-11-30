@@ -7,6 +7,8 @@ import com.eventhub.user.exception.UserNotFoundException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
+import lombok.extern.slf4j.Slf4j;
+
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
@@ -14,6 +16,7 @@ import org.springframework.web.servlet.HandlerInterceptor;
 
 import java.io.IOException;
 
+@Slf4j
 @Component
 public class AccountChangeInterceptor implements HandlerInterceptor
 {
@@ -43,10 +46,12 @@ public class AccountChangeInterceptor implements HandlerInterceptor
                 return true;
             }
 
+            log.info("User '{}' ({}) logged out: role changed from {} to {}", authenticatedUser.getDisplayName(), authenticatedUser.getId(), authenticatedUser.getRole(), currentUser.getRole());
             return logOut(request, response, "/login?expired");
         }
         catch(UserNotFoundException ex)
         {
+            log.warn("User '{}' ({}) logged out: the account no longer exists", authenticatedUser.getDisplayName(), authenticatedUser.getId());
             return logOut(request, response, "/login?deleted");
         }
     }

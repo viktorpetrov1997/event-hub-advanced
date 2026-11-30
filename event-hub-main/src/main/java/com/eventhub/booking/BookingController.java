@@ -102,7 +102,7 @@ public class BookingController
 
         try
         {
-            bookingService.cancelBooking(id, userId);
+            bookingService.cancelBooking(id, userId, authenticatedUser.getDisplayName());
             redirectAttributes.addFlashAttribute("successMessage", "Your booking has been canceled.");
         }
         catch(BookingAccessDeniedException | BookingCancellationNotAllowedException ex)

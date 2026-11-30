@@ -44,7 +44,7 @@ public class AdminController
     {
         try
         {
-            UserDto user = userService.changeRole(id, role, authenticatedUser.getId());
+            UserDto user = userService.changeRole(id, role, authenticatedUser.getId(), authenticatedUser.getDisplayName());
 
             redirectAttributes.addFlashAttribute("successMessage",
                     "Role of " + user.getUsername() + " is now " + user.getRole() + ". They will need to log in again.");

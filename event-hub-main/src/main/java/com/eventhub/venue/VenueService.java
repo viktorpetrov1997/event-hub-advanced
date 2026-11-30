@@ -7,12 +7,15 @@ import com.eventhub.venue.exception.VenueCapacityTooLowException;
 import com.eventhub.venue.exception.VenueIsBeingUsedException;
 import com.eventhub.venue.exception.VenueNotFoundException;
 
+import lombok.extern.slf4j.Slf4j;
+
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
+@Slf4j
 @Service
 public class VenueService
 {
@@ -34,6 +37,7 @@ public class VenueService
     {
         if(venueRepository.existsByNameIgnoreCaseAndCityIgnoreCaseAndActiveTrue(request.getName(), request.getCity()))
         {
+            log.warn("Venue creation rejected: '{}' already exists in {}", request.getName(), request.getCity());
             throw new VenueAlreadyExistsException("A venue with this name already exists in this city.");
         }
 
@@ -44,7 +48,9 @@ public class VenueService
                 .capacity(request.getCapacity())
                 .build();
 
-        venueRepository.save(venue);
+        Venue savedVenue = venueRepository.save(venue);
+
+        log.info("Venue '{}' ({}) created", savedVenue.getName(), savedVenue.getId());
     }
 
     public Venue getVenueById(UUID id)
@@ -59,6 +65,7 @@ public class VenueService
 
         if(venueRepository.existsByNameIgnoreCaseAndCityIgnoreCaseAndActiveTrueAndIdNot(request.getName(), request.getCity(), id))
         {
+            log.warn("Update of venue '{}' ({}) rejected: '{}' already exists in {}", venue.getName(), id, request.getName(), request.getCity());
             throw new VenueAlreadyExistsException("A venue with this name already exists in this city.");
         }
 
@@ -66,6 +73,7 @@ public class VenueService
 
         if(request.getCapacity() < requiredCapacity)
         {
+            log.warn("Update of venue '{}' ({}) rejected: capacity {} is below the required {}", venue.getName(), id, request.getCapacity(), requiredCapacity);
             throw new VenueCapacityTooLowException(
                     "Capacity cannot be lower than " + requiredCapacity
                             + " because an upcoming or ongoing event at this venue has that many seats.");
@@ -77,6 +85,8 @@ public class VenueService
         venue.setCapacity(request.getCapacity());
 
         venueRepository.save(venue);
+
+        log.info("Venue '{}' ({}) updated", venue.getName(), id);
     }
 
     public void deleteVenue(UUID id)
@@ -85,6 +95,7 @@ public class VenueService
 
         if(eventRepository.existsByVenueIdAndEndTimeAfter(id, LocalDateTime.now()))
         {
+            log.warn("Deletion of venue '{}' ({}) rejected: it has upcoming or ongoing events", venue.getName(), id);
             throw new VenueIsBeingUsedException("This venue cannot be deleted because it has upcoming or ongoing events.");
         }
 
@@ -92,9 +103,12 @@ public class VenueService
         {
             venue.setActive(false);
             venueRepository.save(venue);
+            log.info("Venue '{}' ({}) deactivated because past events still use it", venue.getName(), id);
             return;
         }
 
         venueRepository.delete(venue);
+
+        log.info("Venue '{}' ({}) deleted", venue.getName(), id);
     }
 }
