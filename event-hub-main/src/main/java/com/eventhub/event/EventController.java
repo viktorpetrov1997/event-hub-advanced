@@ -2,7 +2,9 @@ package com.eventhub.event;
 
 import com.eventhub.booking.BookingService;
 import com.eventhub.booking.dto.BookingFormRequest;
+import com.eventhub.event.dto.DashboardStats;
 import com.eventhub.event.dto.EventFormRequest;
+import com.eventhub.event.dto.SeatSummary;
 import com.eventhub.event.exception.*;
 import com.eventhub.security.AuthenticatedUser;
 import com.eventhub.user.UserRole;
@@ -17,11 +19,8 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 @Controller
@@ -48,29 +47,16 @@ public class EventController
 
         List<Event> events = eventService.getVisibleEventsForUser(currentUserId, currentUserRole, search, venueId);
 
-        Map<UUID, Integer> bookedSeatsByEvent = new HashMap<>();
-        Map<UUID, Integer> availableSeatsByEvent = new HashMap<>();
-        Map<UUID, Integer> percentBookedByEvent = new HashMap<>();
-
-        for(Event event : events)
-        {
-            int bookedSeats = bookingService.getBookedSeatsForEvent(event.getId());
-            int availableSeats = event.getCapacity() - bookedSeats;
-            int percentBooked = event.getCapacity() == 0 ? 0 : (int) ((bookedSeats * 100.0) / event.getCapacity());
-
-            bookedSeatsByEvent.put(event.getId(), bookedSeats);
-            availableSeatsByEvent.put(event.getId(), availableSeats);
-            percentBookedByEvent.put(event.getId(), percentBooked);
-        }
+        SeatSummary seatSummary = eventService.getSeatSummary(events);
 
         ModelAndView modelAndView = new ModelAndView("events");
         modelAndView.addObject("events", events);
         modelAndView.addObject("venues", venueService.getAllVenues());
         modelAndView.addObject("search", search);
         modelAndView.addObject("venueId", venueId);
-        modelAndView.addObject("bookedSeatsByEvent", bookedSeatsByEvent);
-        modelAndView.addObject("availableSeatsByEvent", availableSeatsByEvent);
-        modelAndView.addObject("percentBookedByEvent", percentBookedByEvent);
+        modelAndView.addObject("bookedSeatsByEvent", seatSummary.getBookedSeatsByEvent());
+        modelAndView.addObject("availableSeatsByEvent", seatSummary.getAvailableSeatsByEvent());
+        modelAndView.addObject("percentBookedByEvent", seatSummary.getPercentBookedByEvent());
 
         return modelAndView;
     }
@@ -358,42 +344,16 @@ public class EventController
     @GetMapping("/dashboard")
     public ModelAndView getDashboard(@AuthenticationPrincipal AuthenticatedUser authenticatedUser)
     {
-        UUID organizerId = authenticatedUser.getId();
-
-        List<Event> events = eventService.getOrganizerEvents(organizerId);
-
-        Map<UUID, Integer> bookedSeatsByEvent = new HashMap<>();
-        Map<UUID, Boolean> hasActiveBookingsByEvent = new HashMap<>();
-
-        for(Event event : events)
-        {
-            int bookedSeats = bookingService.getBookedSeatsForEvent(event.getId());
-            bookedSeatsByEvent.put(event.getId(), bookedSeats);
-
-            boolean hasActiveBookings = bookingService.hasActiveBookings(event.getId());
-            hasActiveBookingsByEvent.put(event.getId(), hasActiveBookings);
-        }
-
-        int totalEvents = events.size();
-
-        long publishedEvents = events.stream()
-                .filter(Event::isPublished)
-                .count();
-
-        int soldSeats = bookedSeatsByEvent.values().stream()
-                .mapToInt(Integer::intValue)
-                .sum();
-
-        BigDecimal revenue = bookingService.getRevenueForOrganizer(organizerId);
+        DashboardStats stats = eventService.getDashboardStats(authenticatedUser.getId());
 
         ModelAndView modelAndView = new ModelAndView("dashboard");
-        modelAndView.addObject("events", events);
-        modelAndView.addObject("bookedSeatsByEvent", bookedSeatsByEvent);
-        modelAndView.addObject("hasActiveBookingsByEvent", hasActiveBookingsByEvent);
-        modelAndView.addObject("totalEvents", totalEvents);
-        modelAndView.addObject("publishedEvents", publishedEvents);
-        modelAndView.addObject("soldSeats", soldSeats);
-        modelAndView.addObject("revenue", revenue);
+        modelAndView.addObject("events", stats.getEvents());
+        modelAndView.addObject("bookedSeatsByEvent", stats.getBookedSeatsByEvent());
+        modelAndView.addObject("hasActiveBookingsByEvent", stats.getHasActiveBookingsByEvent());
+        modelAndView.addObject("totalEvents", stats.getTotalEvents());
+        modelAndView.addObject("publishedEvents", stats.getPublishedEvents());
+        modelAndView.addObject("soldSeats", stats.getSoldSeats());
+        modelAndView.addObject("revenue", stats.getRevenue());
 
         return modelAndView;
     }

@@ -1,7 +1,9 @@
 package com.eventhub.event;
 
 import com.eventhub.booking.BookingService;
+import com.eventhub.event.dto.DashboardStats;
 import com.eventhub.event.dto.EventFormRequest;
+import com.eventhub.event.dto.SeatSummary;
 import com.eventhub.event.exception.*;
 import com.eventhub.user.User;
 import com.eventhub.user.UserRepository;
@@ -15,10 +17,13 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Stream;
 
@@ -76,6 +81,30 @@ public class EventService
         }
 
         return events;
+    }
+
+    public SeatSummary getSeatSummary(List<Event> events)
+    {
+        Map<UUID, Integer> bookedSeatsByEvent = new HashMap<>();
+        Map<UUID, Integer> availableSeatsByEvent = new HashMap<>();
+        Map<UUID, Integer> percentBookedByEvent = new HashMap<>();
+
+        for(Event event : events)
+        {
+            int bookedSeats = bookingService.getBookedSeatsForEvent(event.getId());
+            int availableSeats = event.getCapacity() - bookedSeats;
+            int percentBooked = event.getCapacity() == 0 ? 0 : (int) ((bookedSeats * 100.0) / event.getCapacity());
+
+            bookedSeatsByEvent.put(event.getId(), bookedSeats);
+            availableSeatsByEvent.put(event.getId(), availableSeats);
+            percentBookedByEvent.put(event.getId(), percentBooked);
+        }
+
+        return SeatSummary.builder()
+                .bookedSeatsByEvent(bookedSeatsByEvent)
+                .availableSeatsByEvent(availableSeatsByEvent)
+                .percentBookedByEvent(percentBookedByEvent)
+                .build();
     }
 
     public void createEvent(EventFormRequest request, UUID organizerId)
@@ -206,6 +235,40 @@ public class EventService
         eventRepository.delete(event);
 
         log.info("Event '{}' ({}) deleted", event.getTitle(), id);
+    }
+
+    public DashboardStats getDashboardStats(UUID organizerId)
+    {
+        List<Event> events = getOrganizerEvents(organizerId);
+
+        Map<UUID, Integer> bookedSeatsByEvent = new HashMap<>();
+        Map<UUID, Boolean> hasActiveBookingsByEvent = new HashMap<>();
+
+        for(Event event : events)
+        {
+            bookedSeatsByEvent.put(event.getId(), bookingService.getBookedSeatsForEvent(event.getId()));
+            hasActiveBookingsByEvent.put(event.getId(), bookingService.hasActiveBookings(event.getId()));
+        }
+
+        long publishedEvents = events.stream()
+                .filter(Event::isPublished)
+                .count();
+
+        int soldSeats = bookedSeatsByEvent.values().stream()
+                .mapToInt(Integer::intValue)
+                .sum();
+
+        BigDecimal revenue = bookingService.getRevenueForOrganizer(organizerId);
+
+        return DashboardStats.builder()
+                .events(events)
+                .bookedSeatsByEvent(bookedSeatsByEvent)
+                .hasActiveBookingsByEvent(hasActiveBookingsByEvent)
+                .totalEvents(events.size())
+                .publishedEvents(publishedEvents)
+                .soldSeats(soldSeats)
+                .revenue(revenue)
+                .build();
     }
 
     public List<Event> getOrganizerEvents(UUID organizerId)
