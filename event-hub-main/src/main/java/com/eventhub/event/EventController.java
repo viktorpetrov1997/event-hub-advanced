@@ -161,16 +161,7 @@ public class EventController
             return new ModelAndView("redirect:/events/" + id);
         }
 
-        EventFormRequest eventForm = new EventFormRequest();
-
-        eventForm.setTitle(event.getTitle());
-        eventForm.setDescription(event.getDescription());
-        eventForm.setStartTime(event.getStartTime());
-        eventForm.setEndTime(event.getEndTime());
-        eventForm.setPrice(event.getPrice());
-        eventForm.setCapacity(event.getCapacity());
-        eventForm.setPublished(event.isPublished());
-        eventForm.setVenueId(event.getVenue().getId());
+        EventFormRequest eventForm = EventMapper.toFormRequest(event);
 
         ModelAndView modelAndView = new ModelAndView("event-form");
         modelAndView.addObject("eventForm", eventForm);
