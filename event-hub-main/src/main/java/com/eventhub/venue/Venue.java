@@ -1,6 +1,7 @@
 package com.eventhub.venue;
 
 import jakarta.persistence.*;
+import jakarta.validation.constraints.*;
 
 import lombok.*;
 
@@ -22,15 +23,23 @@ public class Venue
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
+    @NotBlank
+    @Size(min = 2, max = 100)
     @Column(nullable = false, length = 100)
     private String name;
 
+    @NotBlank
+    @Size(min = 2, max = 60)
     @Column(nullable = false, length = 60)
     private String city;
 
+    @NotBlank
+    @Size(min = 5, max = 150)
     @Column(nullable = false, length = 150)
     private String address;
 
+    @Positive
+    @Max(100000)
     @Column(nullable = false)
     private int capacity;
 
