@@ -7,6 +7,7 @@ import com.eventhub.event.dto.SeatSummary;
 import com.eventhub.event.exception.*;
 import com.eventhub.user.User;
 import com.eventhub.user.UserRepository;
+import com.eventhub.user.UserRole;
 import com.eventhub.user.exception.UserNotFoundException;
 import com.eventhub.venue.Venue;
 import com.eventhub.venue.VenueRepository;
@@ -138,6 +139,14 @@ public class EventService
     {
         return eventRepository.findById(id)
                 .orElseThrow(() -> new EventNotFoundException("Event not found"));
+    }
+
+    public boolean canView(Event event, UUID userId, UserRole role)
+    {
+        return event.isPublished()
+                || role == UserRole.ADMIN
+                || event.getOrganizer().getId().equals(userId)
+                || bookingService.hasConfirmedBooking(userId, event.getId());
     }
 
     public Event getOwnedEvent(UUID id, UUID organizerId, String organizerUsername)
